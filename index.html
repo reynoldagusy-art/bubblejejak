@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bubblejejak — peta pemegang token Solana</title>
+<meta name="description" content="Lihat token baru Solana sebagai peta gelembung. Siapa pegang terbanyak, siapa pembeli pertama, dan wallet mana yang satu grup.">
+<style>
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#05070c; --bg2:#0a0f18; --panel:rgba(15,22,33,.82); --line:rgba(122,160,200,.14);
+  --ink:#e8f1fb; --dim:#8fa4bd; --faint:#5a6c85;
+  --up:#38e07b; --down:#ff5d73; --amber:#ffb545; --blue:#5ba7ff; --violet:#a78bfa;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+body{display:flex;flex-direction:column}
+
+/* ── latar ───────────────────────────────────────────── */
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(1100px 700px at 18% -10%, rgba(24,63,120,.36), transparent 62%),
+    radial-gradient(900px 600px at 92% 8%, rgba(88,28,135,.24), transparent 60%),
+    radial-gradient(800px 800px at 50% 118%, rgba(6,78,59,.28), transparent 62%),
+    var(--bg)}
+#bggrid{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(122,160,200,.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(122,160,200,.055) 1px, transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(circle at 50% 40%, #000 20%, transparent 78%)}
+
+/* ── header ──────────────────────────────────────────── */
+header{position:relative;z-index:30;padding:14px 16px 0;flex:0 0 auto}
+.bar{display:flex;align-items:center;gap:11px;max-width:1500px;margin:0 auto}
+.mark{width:32px;height:32px;border-radius:10px;flex:0 0 auto;
+  background:conic-gradient(from 210deg,#38e07b,#5ba7ff,#a78bfa,#ffb545,#38e07b);
+  display:grid;place-items:center;font-weight:800;font-size:12px;color:#04070c;
+  box-shadow:0 0 22px rgba(56,224,123,.32)}
+h1{font-size:15.5px;margin:0;letter-spacing:-.2px;font-weight:700}
+h1 span{color:var(--faint);font-weight:500}
+.tagline{font-size:11.5px;color:var(--faint);margin:1px 0 0}
+
+.searchwrap{max-width:1500px;margin:12px auto 0;display:flex;gap:8px;flex-wrap:wrap}
+.searchwrap form{flex:1;min-width:240px;display:flex;gap:8px;position:relative}
+#q{flex:1;background:rgba(10,16,25,.9);border:1px solid var(--line);color:var(--ink);
+  padding:12px 14px;border-radius:11px;font-family:var(--mono);font-size:13px;outline:none;
+  transition:border-color .15s, box-shadow .15s}
+#q:focus{border-color:rgba(56,224,123,.55);box-shadow:0 0 0 3px rgba(56,224,123,.1)}
+#q::placeholder{color:var(--faint);font-family:var(--sans)}
+.go{background:linear-gradient(160deg,#38e07b,#1eb862);color:#04140a;border:0;
+  padding:12px 20px;border-radius:11px;font-weight:750;font-size:13.5px;cursor:pointer;
+  font-family:var(--sans);white-space:nowrap;transition:filter .15s,transform .1s}
+.go:hover{filter:brightness(1.1)}.go:active{transform:scale(.98)}
+.go:disabled{opacity:.45;cursor:default}
+
+/* ── filter bar ──────────────────────────────────────── */
+.filters{max-width:1500px;margin:10px auto 0;display:flex;gap:7px;flex-wrap:wrap;
+  align-items:center;font-size:11.5px}
+.filters label{color:var(--faint)}
+.chip{background:rgba(15,22,33,.85);border:1px solid var(--line);color:var(--dim);
+  font-size:11.5px;font-weight:600;padding:6px 12px;border-radius:20px;cursor:pointer;
+  font-family:var(--sans);transition:all .14s}
+.chip:hover{border-color:rgba(56,224,123,.4);color:var(--ink)}
+.chip.on{background:rgba(56,224,123,.13);color:var(--up);border-color:rgba(56,224,123,.5)}
+select{background:rgba(15,22,33,.85);border:1px solid var(--line);color:var(--dim);
+  font-size:11.5px;padding:6px 10px;border-radius:20px;font-family:var(--sans);
+  outline:none;cursor:pointer}
+
+/* ── layout utama ────────────────────────────────────── */
+main{flex:1 1 auto;position:relative;z-index:10;display:grid;
+  grid-template-columns:1fr;gap:0;min-height:0}
+#stage{position:relative;min-height:0;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#cv.drag{cursor:grabbing}
+
+/* overlay peta */
+.stagehead{position:absolute;top:12px;left:14px;right:14px;display:flex;
+  justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;color:var(--faint);
+  pointer-events:auto;max-width:60%}
+.legend b{color:var(--dim);font-weight:600}
+.legend i{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px;
+  vertical-align:middle}
+.stagebtns{display:flex;gap:6px;pointer-events:auto}
+.stagebtns button{background:var(--panel);border:1px solid var(--line);color:var(--dim);
+  width:32px;height:32px;border-radius:9px;cursor:pointer;font-size:14px;
+  display:grid;place-items:center;backdrop-filter:blur(8px)}
+.stagebtns button:hover{color:var(--ink);border-color:rgba(56,224,123,.4)}
+
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+  padding:30px;pointer-events:none}
+.empty div{max-width:420px}
+.empty h2{font-size:19px;margin:0 0 8px;font-weight:700}
+.empty p{color:var(--dim);font-size:13px;line-height:1.65;margin:0}
+.empty .kbd{font-family:var(--mono);font-size:11.5px;color:var(--up);
+  background:rgba(56,224,123,.1);padding:2px 6px;border-radius:5px}
+
+/* tooltip */
+#tip{position:fixed;z-index:80;pointer-events:none;opacity:0;transition:opacity .1s;
+  background:rgba(8,13,20,.97);border:1px solid rgba(122,160,200,.28);border-radius:10px;
+  padding:9px 11px;font-size:11.5px;line-height:1.5;max-width:250px;
+  box-shadow:0 12px 32px rgba(0,0,0,.6);backdrop-filter:blur(10px)}
+#tip.on{opacity:1}
+#tip .u{font-family:var(--mono);color:var(--up);font-size:11px}
+#tip .p{font-family:var(--mono);font-size:12.5px;font-weight:700;margin-top:2px}
+#tip .m{color:var(--faint);font-size:10.5px;margin-top:3px}
+
+/* ── panel samping ───────────────────────────────────── */
+aside{display:none;border-top:1px solid var(--line);overflow-y:auto;
+  background:rgba(6,10,16,.6);backdrop-filter:blur(14px);padding:0 0 30px}
+aside.on{display:block}
+.card{border-bottom:1px solid var(--line);padding:14px 16px}
+.card h3{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);
+  margin:0 0 10px;font-weight:700}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:12.5px;
+  border-bottom:1px solid rgba(122,160,200,.07)}
+.kv:last-child{border:0}
+.kv .k{color:var(--dim);flex:0 0 auto}
+.kv .v{font-family:var(--mono);font-size:11.5px;text-align:right;word-break:break-all}
+.up{color:var(--up)}.down{color:var(--down)}.amber{color:var(--amber)}
+.faint{color:var(--faint)}.dim{color:var(--dim)}
+
+.trow{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:center;
+  padding:8px 0;border-bottom:1px solid rgba(122,160,200,.07);font-size:12px}
+.trow:last-child{border:0}
+.tag{font-size:9.5px;font-weight:750;padding:2.5px 6px;border-radius:4px;
+  text-transform:uppercase;letter-spacing:.04em}
+.tag.buy{background:rgba(56,224,123,.15);color:var(--up)}
+.tag.sell{background:rgba(255,93,115,.15);color:var(--down)}
+.tag.first{background:rgba(255,181,69,.18);color:var(--amber)}
+.trow .who{font-family:var(--mono);font-size:10.5px;color:var(--dim);word-break:break-all}
+.trow .amt{font-family:var(--mono);font-size:11px;text-align:right;white-space:nowrap}
+
+.hbar{height:4px;border-radius:2px;background:rgba(122,160,200,.12);overflow:hidden;margin-top:5px}
+.hbar i{display:block;height:100%;border-radius:2px}
+
+/* scanner list */
+.scan{position:absolute;inset:0;overflow-y:auto;padding:14px}
+.scan.hide{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(214px,1fr));gap:9px}
+.tc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px;
+  cursor:pointer;transition:all .15s;position:relative;overflow:hidden}
+.tc:hover{border-color:rgba(56,224,123,.42);transform:translateY(-2px);
+  box-shadow:0 10px 26px rgba(0,0,0,.4)}
+.tc.sel{border-color:var(--up);box-shadow:0 0 0 1px var(--up) inset}
+.tc .top{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.tc img{width:26px;height:26px;border-radius:7px;object-fit:cover;background:#111;
+  flex:0 0 auto}
+.tc .sym{font-weight:700;font-size:13px;letter-spacing:-.1px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.tc .nm{font-size:10px;color:var(--faint);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.tc .nums{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;font-size:10.5px}
+.tc .nums div{display:flex;justify-content:space-between;gap:5px}
+.tc .nums .k{color:var(--faint)}
+.tc .nums .v{font-family:var(--mono);color:var(--dim)}
+.tc .badges{display:flex;gap:4px;margin-top:7px;flex-wrap:wrap}
+.mini{font-size:9px;padding:2px 5px;border-radius:3px;background:rgba(122,160,200,.1);
+  color:var(--faint);font-family:var(--mono)}
+.mini.hot{background:rgba(255,181,69,.15);color:var(--amber)}
+.mini.ok{background:rgba(56,224,123,.14);color:var(--up)}
+.mini.bad{background:rgba(255,93,115,.14);color:var(--down)}
+
+.load{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:12.5px;
+  padding:18px}
+.spin{width:14px;height:14px;border:2px solid rgba(122,160,200,.22);
+  border-top-color:var(--up);border-radius:50%;animation:sp .75s linear infinite;flex:0 0 auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+.err{background:rgba(255,93,115,.08);border:1px solid rgba(255,93,115,.3);
+  color:#ffb3bd;padding:11px 13px;border-radius:10px;font-size:12.5px;line-height:1.55;
+  margin:10px 0}
+.note{background:rgba(255,181,69,.07);border:1px solid rgba(255,181,69,.26);
+  border-radius:10px;padding:11px 13px;font-size:11.5px;color:#ffd7a0;line-height:1.6}
+.note b{color:var(--amber)}
+
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:90;
+  background:rgba(10,16,25,.97);border:1px solid var(--line);padding:9px 15px;
+  border-radius:9px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+
+/* desktop */
+@media(min-width:1000px){
+  body{height:100vh}
+  header{padding:14px 20px 0}
+  main{grid-template-columns:1fr 372px;gap:0}
+  aside{border-top:0;border-left:1px solid var(--line);display:block}
+  .scan{padding:16px}
+  .searchwrap{margin-top:12px}
+}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="bggrid"></div>
+
+<header>
+  <div class="bar">
+    <div class="mark">BJ</div>
+    <div>
+      <h1>Bubblejejak <span>· peta pemegang token Solana</span></h1>
+      <p class="tagline" id="tagline">Token baru, lowcap, cair di SOL — lihat siapa yang pegang.</p>
+    </div>
+  </div>
+  <div class="searchwrap">
+    <form id="form" autocomplete="off">
+      <input id="q" placeholder="Tempel alamat mint token Solana, atau tekan Muat untuk lihat token baru" spellcheck="false">
+      <button class="go" id="loadBtn" type="submit">Muat</button>
+    </form>
+    <button class="chip" id="tabScan">Token baru</button>
+    <button class="chip on" id="tabMap">Peta bubble</button>
+  </div>
+  <div class="filters" id="filters">
+    <label>mcap</label>
+    <select id="fMc"><option value="0">semua</option><option value="50000">&lt; $50k</option><option value="150000">&lt; $150k</option><option value="500000">&lt; $500k</option><option value="2000000">&lt; $2jt</option></select>
+    <label>likuiditas</label>
+    <select id="fLiq"><option value="0">semua</option><option value="3000">&gt; $3k</option><option value="10000">&gt; $10k</option><option value="50000">&gt; $50k</option></select>
+    <label>umur</label>
+    <select id="fAge"><option value="0">semua</option><option value="1">&lt; 1 jam</option><option value="6">&lt; 6 jam</option><option value="24">&lt; 24 jam</option><option value="168">&lt; 7 hari</option></select>
+    <label>urut</label>
+    <select id="fSort">
+      <option value="new">paling baru</option>
+      <option value="buy">paling rame (5 mnt)</option>
+      <option value="liq">likuiditas terbesar</option>
+    </select>
+    <span class="chip" id="fSafe">lewati dev &gt; 15%</span>
+  </div>
+</header>
+
+<main>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div class="stagehead">
+      <div class="legend" id="legend"></div>
+      <div class="stagebtns">
+        <button id="btnZoomIn" title="Perbesar">+</button>
+        <button id="btnZoomOut" title="Perkecil">−</button>
+        <button id="btnFit" title="Muat ulang susunan">⟳</button>
+      </div>
+    </div>
+    <div class="empty" id="empty">
+      <div>
+        <h2>Belum ada token yang dipetakan</h2>
+        <p>Tekan <span class="kbd">Muat</span> untuk melihat token baru Solana, atau tempel alamat mint-nya langsung.
+        Setiap gelembung adalah satu wallet; besarnya menunjukkan porsi kepemilikan.</p>
+      </div>
+    </div>
+    <div class="scan hide" id="scan"><div class="load"><div class="spin"></div><span>Mengambil token baru…</span></div></div>
+  </div>
+  <aside id="side"></aside>
+</main>
+
+<div id="tip"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ═══════════════════════════════════════════════════════════════
+   Sumber data (semua publik, CORS terbuka, tanpa API key):
+   · lite-api.jup.ag    metadata token, holders stats, audit
+   · datapi.jup.ag      daftar pemegang + wallet pendana (cluster)
+   · api.geckoterminal  trade terakhir (siapa beli pertama)
+   · api.dexscreener    mcap, likuiditas, umur pair
+   ═══════════════════════════════════════════════════════════════ */
+
+const $ = s => document.querySelector(s);
+const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const SOL_MINT = "So11111111111111111111111111111111111111112";
+const PALETTE = ["#38e07b","#5ba7ff","#a78bfa","#ffb545","#f472b6","#22d3ee",
+                 "#fb923c","#4ade80","#818cf8","#fbbf24","#f87171","#34d399"];
+
+/* ── util angka ─────────────────────────────────────── */
+function fmtUsd(n){
+  if (n == null || !isFinite(n)) return "—";
+  const a = Math.abs(n);
+  if (a === 0) return "$0";
+  if (a >= 1e9) return "$" + (n/1e9).toFixed(2) + "B";
+  if (a >= 1e6) return "$" + (n/1e6).toFixed(2) + "M";
+  if (a >= 1e3) return "$" + (n/1e3).toFixed(1) + "k";
+  if (a >= 1) return "$" + n.toFixed(2);
+  if (a >= 0.001) return "$" + n.toFixed(4);
+  return "$" + n.toPrecision(3);
+}
+function fmtNum(n, d){
+  if (n == null || !isFinite(n)) return "—";
+  const a = Math.abs(n);
+  if (a >= 1e12) return (n/1e12).toFixed(2) + "T";
+  if (a >= 1e9) return (n/1e9).toFixed(2) + "B";
+  if (a >= 1e6) return (n/1e6).toFixed(2) + "M";
+  if (a >= 1e3) return (n/1e3).toFixed(1) + "k";
+  return n.toFixed(d ?? 2);
+}
+function ago(iso){
+  const t = new Date(iso).getTime();
+  if (!isFinite(t)) return "—";
+  const s = (Date.now() - t) / 1000;
+  if (s < 0) return "baru";
+  if (s < 60) return Math.floor(s) + " dtk";
+  if (s < 3600) return Math.floor(s/60) + " mnt";
+  if (s < 86400) return Math.floor(s/3600) + " jam";
+  if (s < 2592000) return Math.floor(s/86400) + " hari";
+  return Math.floor(s/2592000) + " bln";
+}
+const short = (a, n) => !a ? "—" : a.slice(0, n ?? 4) + "…" + a.slice(-(n ?? 4));
+function toast(m){
+  const t = $("#toast"); t.textContent = m; t.classList.add("on");
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2200);
+}
+
+/* ── fetch dengan timeout + backoff ─────────────────── */
+const cache = new Map();
+async function get(url, {timeout = 18000, retries = 2, quiet = false} = {}){
+  if (cache.has(url)) return cache.get(url);
+  let last;
+  for (let i = 0; i <= retries; i++){
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), timeout);
+    try{
+      const r = await fetch(url, {signal: ac.signal, headers: {accept: "application/json"}});
+      clearTimeout(tm);
+      if (r.status === 429){ await sleep(900 * (i + 1)); continue; }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
+      cache.set(url, j);
+      return j;
+    } catch(e){
+      clearTimeout(tm); last = e;
+      if (i < retries) await sleep(500 * (i + 1));
+    }
+  }
+  if (!quiet) throw last || new Error("gagal");
+  return null;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ── sumber data ─────────────────────────────────────── */
+const JUP = "https://lite-api.jup.ag/tokens/v2";
+const JUPH = "https://datapi.jup.ag/v1";
+const GT = "https://api.geckoterminal.com/api/v2";
+const DS = "https://api.dexscreener.com";
+
+async function newTokens(){
+  const [rec, trend, organic] = await Promise.all([
+    get(JUP + "/recent", {quiet: true}),
+    get(JUP + "/toptrending/24h", {quiet: true}),
+    get(JUP + "/toporganicscore/1h", {quiet: true}),
+  ]);
+  const map = new Map();
+  for (const t of [...(rec || []), ...(trend || []), ...(organic || [])]){
+    if (!t || !t.id) continue;
+    if (!map.has(t.id)) map.set(t.id, t);
+  }
+  return [...map.values()];
+}
+
+async function tokenMeta(mint){
+  const j = await get(JUP + "/search?query=" + mint, {quiet: true});
+  if (Array.isArray(j)){
+    const hit = j.find(x => x.id === mint) || j[0];
+    if (hit) return hit;
+  }
+  const d = await get(DS + "/latest/dex/tokens/" + mint, {quiet: true});
+  const p = ((d && d.pairs) || [])[0];
+  if (p) return {
+    id: mint, name: p.baseToken?.name, symbol: p.baseToken?.symbol,
+    icon: p.info?.imageUrl, usdPrice: Number(p.priceUsd), mcap: p.marketCap,
+    liquidity: p.liquidity?.usd, holderCount: null,
+  };
+  return null;
+}
+
+async function holders(mint){
+  const d = await get(JUPH + "/holders/" + mint, {quiet: true});
+  return (d && d.holders) || [];
+}
+
+async function pools(mint){
+  const d = await get(GT + "/networks/solana/tokens/" + mint + "/pools", {quiet: true});
+  return (d && d.data) || [];
+}
+
+async function trades(poolId){
+  const d = await get(GT + "/networks/solana/pools/" + poolId + "/trades", {quiet: true});
+  return (d && d.data) || [];
+}
+
+async function dexStats(mint){
+  const d = await get(DS + "/latest/dex/tokens/" + mint, {quiet: true});
+  const ps = ((d && d.pairs) || []).filter(p => p.chainId === "solana");
+  if (!ps.length) return null;
+  ps.sort((a, b) => ((b.liquidity?.usd || 0) - (a.liquidity?.usd || 0)));
+  const p = ps[0];
+  return {
+    mcap: p.marketCap || p.fdv, liq: p.liquidity?.usd || 0,
+    created: p.pairCreatedAt, dex: p.dexId,
+    vol24: p.volume?.h24, ch24: p.priceChange?.h24,
+    buys24: p.txns?.h24?.buys, sells24: p.txns?.h24?.sells,
+    pairAddress: p.pairAddress,
+  };
+}
+</script>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════════════════ */
+const S = {
+  tokens: [],          // hasil scanner
+  mint: null,          // token aktif
+  meta: null,
+  nodes: [],           // {addr, pct, amount, color, cluster, label, isPool, isDev}
+  clusters: new Map(),
+  trades: [],
+  dex: null,
+  view: {x: 0, y: 0, z: 1},
+  hover: null,
+  dragging: false,
+  dragMoved: false,
+  last: {x: 0, y: 0},
+  simOn: true,
+};
+
+/* ═══════════════════════════════════════════════════════
+   CANVAS + simulasi gaya (force layout)
+   ═══════════════════════════════════════════════════════ */
+const UI_SANS = 'ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif';
+const cv = $("#cv");
+const ctx = cv.getContext("2d", {alpha: true});
+let DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+let W = 0, H = 0;
+
+function resize(){
+  const rect = $("#stage").getBoundingClientRect();
+  W = Math.max(1, rect.width);
+  H = Math.max(1, rect.height);
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.floor(W * DPR);
+  cv.height = Math.floor(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", () => { resize(); layout(true); });
+
+// radius gelembung: akar dari persen, supaya token dengan satu whale tidak menelan peta
+function radiusFor(pct){
+  const base = Math.min(W, H);
+  // skala akar supaya luas bubble sebanding dengan porsi kepemilikan
+  const few = S.nodes && S.nodes.length <= 5;
+  let r = Math.sqrt(Math.max(pct, 0.02) / 100) * base * (few ? 0.34 : 0.5);
+  // satu whale 49% akan jadi raksasa; batasi supaya wallet lain tetap kelihatan
+  const cap = base * (few ? 0.17 : 0.20);
+  return Math.max(6, Math.min(r, cap));
+}
+
+function layout(reset){
+  if (!S.nodes.length) return;
+  const cx = W / 2, cy = H / 2;
+  // token dengan 2-4 pemegang: rapatkan di tengah, jangan disebar ke seluruh layar
+  S._spread = S.nodes.length < 6 ? 0.42 : 1;
+  if (reset || !S.nodes[0].x){
+    S.nodes.forEach((n, i) => {
+      // sebar di spiral supaya tidak saling tumpuk saat mulai
+      const a = i * 2.39996;
+      const rr = Math.sqrt(i + 0.6) * Math.min(W, H) * 0.045;
+      n.x = cx + Math.cos(a) * rr;
+      n.y = cy + Math.sin(a) * rr;
+      n.vx = 0; n.vy = 0;
+    });
+  }
+  S.nodes.forEach(n => { n.r = radiusFor(n.pct); });
+  S.simOn = true;
+}
+
+function step(){
+  if (!S.simOn) return;
+  const ns = S.nodes;
+  const cx = W / 2, cy = H / 2;
+  const k = 0.055;
+
+  // tarik ke pusat, makin besar makin kuat
+  const spread = S._spread || 1;
+  for (const n of ns){
+    const dx = cx - n.x, dy = cy - n.y;
+    const w = (0.0016 + (n.pct / 100) * 0.010) * (spread < 1 ? 2.4 : 1);
+    n.vx += dx * w; n.vy += dy * w;
+  }
+
+  // tolak-menolak (hanya pasangan yang berdekatan, hemat CPU)
+  for (let i = 0; i < ns.length; i++){
+    const a = ns[i];
+    for (let j = i + 1; j < ns.length; j++){
+      const b = ns[j];
+      let dx = b.x - a.x, dy = b.y - a.y;
+      let d2 = dx*dx + dy*dy;
+      const min = a.r + b.r + 5;
+      if (d2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 1; }
+      if (d2 > (min * min) * 6) continue;
+      const d = Math.sqrt(d2);
+      const want = min;
+      if (d < want){
+        const push = (want - d) / d * 0.34;
+        a.vx -= dx * push; a.vy -= dy * push;
+        b.vx += dx * push; b.vy += dy * push;
+      } else {
+        const pull = 0.00022;
+        a.vx += dx * pull; a.vy += dy * pull;
+        b.vx -= dx * pull; b.vy -= dy * pull;
+      }
+    }
+  }
+
+  // integrasi + batas tepi
+  let energy = 0;
+  for (const n of ns){
+    n.vx *= 0.86; n.vy *= 0.86;
+    n.x += n.vx * k * 12; n.y += n.vy * k * 12;
+    const pad = n.r + 2;
+    if (n.x < pad){ n.x = pad; n.vx = Math.abs(n.vx) * 0.4; }
+    if (n.x > W - pad){ n.x = W - pad; n.vx = -Math.abs(n.vx) * 0.4; }
+    if (n.y < pad){ n.y = pad; n.vy = Math.abs(n.vy) * 0.4; }
+    if (n.y > H - pad){ n.y = H - pad; n.vy = -Math.abs(n.vy) * 0.4; }
+    energy += Math.abs(n.vx) + Math.abs(n.vy);
+  }
+  if (energy < 0.35) S.simOn = false;
+}
+
+function draw(){
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(S.view.x, S.view.y);
+  ctx.scale(S.view.z, S.view.z);
+
+  // garis penghubung antar wallet dengan pendana sama (cluster)
+  ctx.lineWidth = 0.9;
+  const byCluster = new Map();
+  for (const n of S.nodes){
+    if (!n.cluster) continue;
+    if (!byCluster.has(n.cluster)) byCluster.set(n.cluster, []);
+    byCluster.get(n.cluster).push(n);
+  }
+  for (const [cid, list] of byCluster){
+    if (list.length < 2) continue;
+    ctx.strokeStyle = "rgba(122,160,200," + (0.055 + Math.min(list.length, 10) * 0.012) + ")";
+    ctx.beginPath();
+    const c = list[0];
+    for (let i = 1; i < list.length; i++){
+      ctx.moveTo(c.x, c.y); ctx.lineTo(list[i].x, list[i].y);
+    }
+    ctx.stroke();
+  }
+
+  // bubble: gambar yang besar dulu supaya yang kecil tetap terlihat
+  const order = [...S.nodes].sort((a, b) => b.r - a.r);
+  for (const n of order){
+    const hot = S.hover === n;
+    const r = n.r;
+
+    // glow luar
+    const g = ctx.createRadialGradient(n.x, n.y, r * 0.35, n.x, n.y, r * 1.06);
+    g.addColorStop(0, n.color + (hot ? "cc" : "66"));
+    g.addColorStop(0.72, n.color + (hot ? "55" : "1e"));
+    g.addColorStop(1, n.color + "00");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(n.x, n.y, r * 1.06, 0, 6.2832); ctx.fill();
+
+    // badan bubble
+    const bg = ctx.createRadialGradient(
+      n.x - r * 0.32, n.y - r * 0.38, r * 0.06,
+      n.x, n.y, r);
+    bg.addColorStop(0, n.color + "f2");
+    bg.addColorStop(0.55, n.color + "b8");
+    bg.addColorStop(1, n.color + "58");
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 6.2832); ctx.fill();
+
+    // kilau kaca
+    const hl = ctx.createRadialGradient(
+      n.x - r * 0.35, n.y - r * 0.42, 0, n.x - r * 0.35, n.y - r * 0.42, r * 0.7);
+    hl.addColorStop(0, "rgba(255,255,255,.30)");
+    hl.addColorStop(0.5, "rgba(255,255,255,.06)");
+    hl.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = hl;
+    ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 6.2832); ctx.fill();
+
+    // cincin
+    ctx.strokeStyle = hot ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.28)";
+    ctx.lineWidth = hot ? 2 : 1;
+    ctx.beginPath(); ctx.arc(n.x, n.y, r - 0.5, 0, 6.2832); ctx.stroke();
+
+    // label
+    if (r > 17){
+      const txt = n.pct >= 1 ? n.pct.toFixed(1) + "%" : n.pct.toFixed(2) + "%";
+      ctx.fillStyle = "rgba(4,10,7,.9)";
+      ctx.font = "700 " + Math.min(16, Math.max(9, r * 0.42)) + "px " + UI_SANS;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(txt, n.x, n.y);
+    }
+    // tanda khusus
+    if (n.isPool && r > 12){
+      ctx.fillStyle = "rgba(4,10,7,.85)";
+      ctx.font = "700 9px " + UI_SANS;
+      ctx.textAlign = "center";
+      ctx.fillText("LP", n.x, n.y + Math.min(13, r * 0.62));
+    }
+  }
+  ctx.restore();
+}
+
+let _loopErr = 0;
+function loop(){
+  // RAF harus dijadwalkan LEBIH DULU dan dibungkus try/catch:
+  // satu exception di step()/draw() mematikan animasi untuk selamanya kalau
+  // penjadwalan ada di baris terakhir.
+  requestAnimationFrame(loop);
+  try{
+    step();
+    draw();
+  } catch(e){
+    if (_loopErr++ < 3) console.error("render:", e);
+  }
+}
+requestAnimationFrame(loop);
+
+/* ── interaksi peta ──────────────────────────────────── */
+function toWorld(px, py){
+  return {x: (px - S.view.x) / S.view.z, y: (py - S.view.y) / S.view.z};
+}
+function hit(px, py){
+  const p = toWorld(px, py);
+  let best = null, bd = Infinity;
+  for (const n of S.nodes){
+    const d = Math.hypot(n.x - p.x, n.y - p.y);
+    if (d <= n.r && d < bd){ bd = d; best = n; }
+  }
+  return best;
+}
+
+cv.addEventListener("pointerdown", e => {
+  S.dragging = true; S.dragMoved = false;
+  S.last = {x: e.clientX, y: e.clientY};
+  cv.classList.add("drag");
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener("pointermove", e => {
+  const rect = cv.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+
+  if (S.dragging){
+    const dx = e.clientX - S.last.x, dy = e.clientY - S.last.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) S.dragMoved = true;
+    S.view.x += dx; S.view.y += dy;
+    S.last = {x: e.clientX, y: e.clientY};
+    return;
+  }
+  const n = hit(mx, my);
+  S.hover = n;
+  const tip = $("#tip");
+  if (n){
+    tip.innerHTML =
+      '<div class="u">' + esc(short(n.addr, 5)) + (n.isDev ? ' <span class="mini hot">DEV</span>' : "") +
+      (n.isPool ? ' <span class="mini ok">POOL</span>' : "") + "</div>" +
+      '<div class="p">' + n.pct.toFixed(2) + "% supply</div>" +
+      '<div class="m">' + fmtNum(n.amount) + " token" +
+      (n.sol != null ? " · " + fmtNum(n.sol, 2) + " SOL di wallet" : "") + "</div>" +
+      (n.cluster ? '<div class="m">satu grup dengan ' + (S.clusters.get(n.cluster)?.size || 1) + " wallet lain</div>" : "");
+    tip.classList.add("on");
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - 262) + "px";
+    tip.style.top = Math.min(e.clientY + 14, innerHeight - 110) + "px";
+  } else {
+    tip.classList.remove("on");
+  }
+});
+cv.addEventListener("pointerup", e => {
+  S.dragging = false; cv.classList.remove("drag");
+  const rect = cv.getBoundingClientRect();
+  if (!S.dragMoved){
+    const n = hit(e.clientX - rect.left, e.clientY - rect.top);
+    if (n) selectNode(n);
+  }
+});
+cv.addEventListener("pointerleave", () => { S.dragging = false; $("#tip").classList.remove("on"); });
+
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const rect = cv.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const p = toWorld(mx, my);
+  const f = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+  const nz = Math.min(3.2, Math.max(0.42, S.view.z * f));
+  S.view.x = mx - p.x * nz;
+  S.view.y = my - p.y * nz;
+  S.view.z = nz;
+}, {passive: false});
+
+$("#btnZoomIn").onclick = () => { S.view.z = Math.min(3.2, S.view.z * 1.18); };
+$("#btnZoomOut").onclick = () => { S.view.z = Math.max(0.42, S.view.z / 1.18); };
+$("#btnFit").onclick = () => { S.view = {x: 0, y: 0, z: 1}; layout(true); };
+
+function selectNode(n){
+  if (!n) return;
+  renderSide(n.addr);
+}
+
+window.addEventListener("load", () => { resize(); });
+if (window.ResizeObserver){
+  new ResizeObserver(() => resize()).observe($("#stage"));
+}
+</script>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   MUAT TOKEN → gelembung
+   ═══════════════════════════════════════════════════════ */
+
+const poolWords = /^(raydium|orca|meteora|pumpswap|pump|moonshot|lifinity|saber|aldrin|crema|fluxbeam|goosefx|phoenix|openbook|jupiter)/i;
+
+function clusterByFunder(list){
+  // wallet yang didanai alamat sama = satu grup (pola paling umum: satu orang,
+  // banyak wallet). Dipakai untuk mewarnai dan menghubungkan bubble.
+  const map = new Map();
+  let ci = 0;
+  for (const h of list){
+    const f = (h.addressInfo && h.addressInfo.fundingAddress) || null;
+    if (!f){ h.cluster = null; continue; }
+    if (!map.has(f)) map.set(f, ci++);
+    h.cluster = map.get(f);
+  }
+  S.clusters.clear();
+  for (const h of list){
+    if (h.cluster == null) continue;
+    if (!S.clusters.has(h.cluster)) S.clusters.set(h.cluster, new Set());
+    S.clusters.get(h.cluster).add(h.address);
+  }
+}
+
+async function loadToken(mint){
+  if (!mint) return;
+  S.mint = mint;
+  S.view = {x: 0, y: 0, z: 1};
+  S.hover = null;
+  $("#empty").style.display = "none";
+  $("#scan").classList.add("hide");
+  $("#tabMap").classList.add("on");
+  $("#tabScan").classList.remove("on");
+  $("#side").innerHTML = '<div class="load"><div class="spin"></div><span>Membaca token…</span></div>';
+  $("#legend").innerHTML = "";
+
+  let meta, holds, dex;
+  try{
+    [meta, holds, dex] = await Promise.all([
+      tokenMeta(mint),
+      holders(mint),
+      dexStats(mint),
+    ]);
+  } catch(e){
+    $("#side").innerHTML = '<div class="card"><div class="err">Gagal membaca token. ' +
+      esc(e.message) + "<br>Coba lagi sebentar; endpoint publik kadang membatasi permintaan.</div></div>";
+    return;
+  }
+
+  S.meta = meta || {id: mint, symbol: "?", name: "?"};
+  S.dex = dex;
+
+  if (!holds.length){
+    S.nodes = [];
+    layout(true);
+    $("#side").innerHTML = cardToken() +
+      '<div class="card"><div class="note">Belum ada data pemegang untuk token ini. ' +
+      "Bisa berarti token baru sekali dibuat dan belum ada pembeli, atau datanya belum terindeks.</div></div>";
+    return;
+  }
+
+  holdersSortByAmount(holds);
+  clusterByFunder(holds);
+
+  const total = holds.reduce((a, h) => a + (h.amount || 0), 0) || 1;
+  const supply = S.meta.totalSupply || S.meta.circSupply || total;
+  const maxN = 60;
+  S.nodes = holds.slice(0, maxN).map((h, i) => {
+    const pct = (h.amount / supply) * 100;
+    const cId = h.cluster;
+    const color = cId != null ? PALETTE[cId % PALETTE.length] : "#7f93ad";
+    return {
+      addr: h.address,
+      amount: h.amount,
+      pct: Math.max(pct, 0.001),
+      sol: h.solBalanceDisplay,
+      cluster: cId,
+      color,
+      isPool: false,
+      isDev: false,
+      funder: h.addressInfo && h.addressInfo.fundingAddress,
+    };
+  });
+
+  // tandai pool / dev
+  try{
+    const ps = await pools(mint);
+    const poolAddrs = new Set();
+    for (const p of ps){
+      const a = p.attributes || {};
+      [a.address, a.base_token_price_usd ? null : null].forEach(x => x && poolAddrs.add(x));
+      if (a.address) poolAddrs.add(a.address);
+    }
+    for (const n of S.nodes) if (poolAddrs.has(n.addr)) n.isPool = true;
+  } catch(e){}
+
+  if (S.meta.dev){
+    const devN = S.nodes.find(n => n.addr === S.meta.dev);
+    if (devN) devN.isDev = true;
+  }
+
+  layout(true);
+  $("#empty").style.display = S.nodes.length ? "none" : "grid";
+
+  // trade terakhir untuk "siapa beli pertama"
+  try{
+    const ps = await pools(mint);
+    const poolId = ps.length ? ps[0].id : null;
+    if (poolId){
+      const tr = await trades(poolId);
+      S.trades = tr.map(t => ({
+        kind: t.attributes.kind,
+        who: t.attributes.tx_from_address,
+        ts: t.attributes.block_timestamp,
+        fromAmt: Number(t.attributes.from_token_amount),
+        toAmt: Number(t.attributes.to_token_amount),
+        priceUsd: Number(t.attributes.price_to_in_usd || t.attributes.price_from_in_usd || 0),
+        tx: t.attributes.tx_hash,
+        fromSym: t.attributes.from_token_address,
+        toSym: t.attributes.to_token_address,
+      }));
+    }
+  } catch(e){ S.trades = []; }
+
+  renderLegend();
+  renderSide(null);
+  $("#tagline").textContent = S.meta.symbol + " · " + (S.nodes.length) + " pemegang terbesar dipetakan";
+}
+
+function holdersSortByAmount(list){
+  list.sort((a, b) => (b.amount || 0) - (a.amount || 0));
+}
+
+function renderLegend(){
+  const cl = [...S.clusters.entries()].filter(([, s]) => s.size > 1)
+    .sort((a, b) => b[1].size - a[1].size).slice(0, 6);
+  let html = '<span><i style="background:#7f93ad"></i><b>wallet tunggal</b></span>';
+  for (const [cid, set] of cl){
+    html += '<span><i style="background:' + PALETTE[cid % PALETTE.length] + '"></i>' +
+      '<b>' + set.size + " wallet satu pendana</b></span>";
+  }
+  $("#legend").innerHTML = html;
+}
+
+/* ── kartu token ─────────────────────────────────────── */
+function cardToken(){
+  const m = S.meta || {};
+  const d = S.dex || {};
+  const devBal = (m.audit && m.audit.devBalancePercentage) || 0;
+  const hot = (m.holderCount && m.holderCount < 300) || (d.mcap && d.mcap < 60000);
+
+  let h = '<div class="card"><h3>Token</h3>';
+  h += '<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">';
+  if (m.icon) h += '<img src="' + esc(m.icon) + '" style="width:38px;height:38px;border-radius:10px;object-fit:cover;background:#111" onerror="this.style.display=\'none\'">';
+  h += '<div style="min-width:0"><div style="font-weight:750;font-size:15px;letter-spacing:-.2px">' +
+    esc(m.symbol || "?") + '</div><div class="faint" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+    esc(m.name || "") + "</div></div></div>";
+
+  h += kv("Harga", m.usdPrice ? fmtUsd(m.usdPrice) : "—");
+  h += kv("Market cap", fmtUsd(d.mcap || m.mcap), hot ? "amber" : "");
+  h += kv("Likuiditas", fmtUsd(d.liq || m.liquidity));
+  if (d.vol24 != null) h += kv("Volume 24j", fmtUsd(d.vol24));
+  if (d.ch24 != null) h += kv("Perubahan 24j", (d.ch24 > 0 ? "+" : "") + d.ch24.toFixed(1) + "%", d.ch24 >= 0 ? "up" : "down");
+  h += kv("Pemegang", m.holderCount ? m.holderCount.toLocaleString("id-ID") : "—");
+  if (d.created) h += kv("Pair dibuat", ago(new Date(d.created).toISOString()));
+  if (m.launchpad) h += kv("Launchpad", m.launchpad);
+  if (d.dex) h += kv("DEX", d.dex);
+
+  if (m.audit){
+    h += '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:9px">';
+    h += '<span class="mini ' + (m.audit.mintAuthorityDisabled ? "ok" : "bad") + '">' +
+      (m.audit.mintAuthorityDisabled ? "mint aman" : "mint masih bisa") + "</span>";
+    h += '<span class="mini ' + (m.audit.freezeAuthorityDisabled ? "ok" : "bad") + '">' +
+      (m.audit.freezeAuthorityDisabled ? "freeze aman" : "freeze masih bisa") + "</span>";
+    h += '<span class="mini ' + (devBal > 15 ? "bad" : devBal > 5 ? "hot" : "ok") + '">dev ' +
+      devBal.toFixed(1) + "%</span>";
+    if (m.audit.devMints > 20) h += '<span class="mini bad">' + m.audit.devMints + " token dari dev ini</span>";
+    h += "</div>";
+  }
+  h += "</div>";
+  return h;
+}
+
+function kv(k, v, cls){
+  return '<div class="kv"><span class="k">' + esc(k) + '</span><span class="v ' +
+    (cls || "") + '">' + esc(v) + "</span></div>";
+}
+
+/* ── panel samping ───────────────────────────────────── */
+function renderSide(focusAddr){
+  let h = cardToken();
+
+  // pemegang terbesar
+  h += '<div class="card"><h3>Pemegang terbesar</h3>';
+  const sup = (S.meta && (S.meta.totalSupply || S.meta.circSupply)) || 1;
+  const top = S.nodes.slice(0, 14);
+  top.forEach((n, i) => {
+    const w = Math.min(100, (n.pct / Math.max(top[0].pct, 0.01)) * 100);
+    const cls = n.isDev ? " hot" : "";
+    h += '<div class="trow" style="cursor:pointer" data-addr="' + esc(n.addr) + '">' +
+      '<span class="faint" style="font-size:10px;width:14px">' + (i+1) + "</span>" +
+      '<div><div class="who">' + esc(short(n.addr)) +
+        (n.isPool ? ' <span class="mini ok">POOL</span>' : "") +
+        (n.isDev ? ' <span class="mini hot">DEV</span>' : "") +
+        (n.cluster != null ? ' <span class="mini" style="color:' + n.color + '">grp</span>' : "") +
+      "</div>" +
+      '<div class="hbar"><i style="width:' + w + "%;background:" + n.color + '"></i></div></div>' +
+      '<div class="amt">' + n.pct.toFixed(2) + "%</div></div>";
+  });
+  h += '<div class="note" style="margin-top:10px">Warna sama = wallet yang didanai alamat sama, ' +
+    "kemungkinan satu orang. Klik untuk melihat wallet-nya.</div>";
+  h += "</div>";
+
+  // siapa beli pertama
+  if (S.trades.length){
+    const buys = S.trades.filter(t => t.kind === "buy").slice(-14).reverse();
+    if (buys.length){
+      h += '<div class="card"><h3>Pembeli terakhir yang terbaca</h3>';
+      for (const t of buys){
+        h += '<div class="trow"><span class="tag buy">beli</span>' +
+          '<div><div class="who">' + esc(short(t.who)) + "</div>" +
+          '<div class="faint" style="font-size:10px">' + esc(ago(t.ts)) + " lalu</div></div>" +
+          '<div class="amt">' + fmtUsd(t.priceUsd) + "</div></div>";
+      }
+      h += '<div class="note" style="margin-top:10px">Urutan dari transaksi terakhir, bukan dari awal token. ' +
+        "Untuk urutan paling awal, perlu indexer berbayar.</div>";
+      h += "</div>";
+    }
+  }
+
+  // panel wallet kalau diklik
+  if (focusAddr){
+    const n = S.nodes.find(x => x.addr === focusAddr);
+    if (n){
+      const peers = n.cluster != null ? [...(S.clusters.get(n.cluster) || [])].filter(a => a !== n.addr) : [];
+      h += '<div class="card"><h3>Wallet terpilih</h3>' +
+        kv("Alamat", n.addr) +
+        kv("Kepemilikan", n.pct.toFixed(3) + "%") +
+        kv("Jumlah", fmtNum(n.amount)) +
+        (n.sol != null ? kv("SOL di wallet", fmtNum(n.sol, 2)) : "") +
+        (n.funder ? kv("Didanai oleh", n.funder) : "");
+      if (peers.length){
+        h += '<div style="margin-top:9px;font-size:11px" class="dim">Wallet lain satu pendana:</div>';
+        for (const p of peers.slice(0, 8)){
+          const pn = S.nodes.find(x => x.addr === p);
+          h += '<div class="who" style="padding:3px 0">' + esc(short(p, 5)) +
+            (pn ? ' <span class="faint">' + pn.pct.toFixed(2) + "%" : "</span>") + "</div>";
+        }
+      }
+      h += '<div style="margin-top:10px"><a href="https://solscan.io/account/' +
+        esc(n.addr) + '" target="_blank" rel="noopener" style="color:var(--blue);font-size:11.5px">Buka di Solscan →</a></div>';
+      h += "</div>";
+    }
+  }
+
+  h += '<div class="card"><h3>Batas</h3><div class="note">' +
+    "Yang dipetakan 60 wallet terbesar saja. Token dengan 10.000 pemegang tidak bisa digambar semua. " +
+    "Wallet tanpa label tetap tidak diketahui siapa pemiliknya — data di sini on-chain, bukan identitas.</div></div>";
+
+  $("#side").innerHTML = h;
+  $("#side").querySelectorAll(".trow[data-addr]").forEach(row => {
+    row.onclick = () => {
+      const n = S.nodes.find(x => x.addr === row.dataset.addr);
+      if (n){ focusNode(n); renderSide(n.addr); }
+    };
+  });
+}
+
+function focusNode(n){
+  const cx = W / 2, cy = H / 2;
+  const nz = Math.min(2.4, Math.max(1, Math.min(W, H) / (n.r * 5)));
+  S.view.z = nz;
+  S.view.x = cx - n.x * nz;
+  S.view.y = cy - n.y * nz;
+}
+
+/* ═══════════════════════════════════════════════════════
+   SCANNER: token baru
+   ═══════════════════════════════════════════════════════ */
+const MAJORS = /^(SOL|WSOL|USDC|USDT|USDS|JUP|JitoSOL|mSOL|bSOL|INF|USDG|PYUSD|EURC|wETH|WBTC|cbBTC|JLP|BONK|WIF|POPCAT)$/i;
+
+function passesFilter(t){
+  if (MAJORS.test(t.symbol || "")) return false;
+  const mc = t.mcap || t.fdv || 0;
+  const liq = t.liquidity || 0;
+  const ageH = t.createdAt ? (Date.now() - new Date(t.createdAt).getTime()) / 3600000 : 999;
+  const mcMax = Number($("#fMc").value);
+  const liqMin = Number($("#fLiq").value);
+  const ageMax = Number($("#fAge").value);
+  if (mcMax && mc > mcMax) return false;
+  if (liqMin && liq < liqMin) return false;
+  if (ageMax && ageH > ageMax) return false;
+  if ($("#fSafe").classList.contains("on")){
+    const dev = (t.audit && t.audit.devBalancePercentage) || 0;
+    if (dev > 15) return false;
+  }
+  return true;
+}
+
+function renderScan(){
+  const sortBy = ($("#fSort") && $("#fSort").value) || "new";
+  const list = S.tokens.filter(passesFilter).sort((a, b) => {
+    if (sortBy === "buy"){
+      const av = (a.stats5m && a.stats5m.numBuys) || 0;
+      const bv = (b.stats5m && b.stats5m.numBuys) || 0;
+      if (bv !== av) return bv - av;
+    }
+    if (sortBy === "liq") return (b.liquidity || 0) - (a.liquidity || 0);
+    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+  });
+  const box = $("#scan");
+  if (!list.length){
+    box.innerHTML = '<div class="note" style="margin:14px">Tidak ada token yang lolos filter. ' +
+      "Longgarkan filter di atas, atau tekan Muat lagi untuk daftar terbaru.</div>";
+    return;
+  }
+  let h = '<div class="grid">';
+  for (const t of list){
+    const dev = (t.audit && t.audit.devBalancePercentage) || 0;
+    const mc = t.mcap || t.fdv || 0;
+    const liq = t.liquidity || 0;
+    const buys = (t.stats5m && t.stats5m.numBuys) || 0;
+    h += '<div class="tc" data-mint="' + esc(t.id) + '">' +
+      '<div class="top">' +
+        (t.icon ? '<img src="' + esc(t.icon) + '" loading="lazy" onerror="this.style.display=\'none\'">' : "") +
+        '<div style="min-width:0"><div class="sym">' + esc(t.symbol || "?") + "</div>" +
+        '<div class="nm">' + esc(t.name || "") + "</div></div></div>" +
+      '<div class="nums">' +
+        '<div><span class="k">mcap</span><span class="v">' + fmtUsd(mc) + "</span></div>" +
+        '<div><span class="k">liq</span><span class="v">' + fmtUsd(liq) + "</span></div>" +
+        '<div><span class="k">umur</span><span class="v">' + (t.createdAt ? ago(t.createdAt) : "—") + "</span></div>" +
+        '<div><span class="k">hold</span><span class="v">' + (t.holderCount ?? "—") + "</span></div>" +
+      "</div>" +
+      '<div class="badges">' +
+        (mc < 60000 ? '<span class="mini hot">lowcap</span>' : "") +
+        (buys > 3 ? '<span class="mini ok">' + buys + " beli/5m</span>" : "") +
+        (dev > 15 ? '<span class="mini bad">dev ' + dev.toFixed(0) + "%</span>" : "") +
+        (t.launchpad ? '<span class="mini">' + esc(t.launchpad) + "</span>" : "") +
+        (t.audit && t.audit.mintAuthorityDisabled ? '<span class="mini ok">aman</span>' : "") +
+      "</div></div>";
+  }
+  h += "</div>";
+  box.innerHTML = h;
+  box.querySelectorAll(".tc").forEach(c => {
+    c.onclick = () => { loadToken(c.dataset.mint); switchTab("map"); };
+  });
+}
+
+async function loadScanner(){
+  $("#scan").classList.remove("hide");
+  $("#empty").style.display = "none";
+  $("#scan").innerHTML = '<div class="load"><div class="spin"></div><span>Mengambil token baru dari Jupiter…</span></div>';
+  try{
+    S.tokens = await newTokens();
+    renderScan();
+  } catch(e){
+    $("#scan").innerHTML = '<div class="err" style="margin:14px">Gagal mengambil daftar token: ' +
+      esc(e.message) + "</div>";
+  }
+}
+
+/* ── tab ─────────────────────────────────────────────── */
+function switchTab(which){
+  const map = which === "map";
+  $("#tabMap").classList.toggle("on", map);
+  $("#tabScan").classList.toggle("on", !map);
+  $("#scan").classList.toggle("hide", map);
+  $("#cv").style.opacity = map ? "1" : "0.06";
+  $("#empty").style.display = (map && !S.nodes.length) ? "grid" : "none";
+  if (!map) loadScanner();
+  else if (S.tokens.length) renderScan();
+}
+
+/* ── wiring ──────────────────────────────────────────── */
+$("#tabMap").onclick = () => switchTab("map");
+$("#tabScan").onclick = () => switchTab("scan");
+
+$("#form").addEventListener("submit", e => {
+  e.preventDefault();
+  const raw = $("#q").value.trim();
+  const m = raw.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/);
+  if (m) loadToken(m[0]);
+  else if (!raw) loadScanner();
+  else toast("Itu bukan alamat mint Solana");
+});
+
+$("#loadBtn").addEventListener("click", () => {
+  if (!$("#q").value.trim()){ switchTab("scan"); loadScanner(); }
+});
+
+["#fMc", "#fLiq", "#fAge", "#fSort"].forEach(s => { $(s).onchange = () => S.tokens.length && renderScan(); });
+$("#fSafe").onclick = () => { $("#fSafe").classList.toggle("on"); S.tokens.length && renderScan(); };
+
+// muat daftar token saat pertama dibuka, supaya tidak kosong melompong
+window.addEventListener("load", () => { loadScanner(); });
+</script>
+</body>
+</html>
