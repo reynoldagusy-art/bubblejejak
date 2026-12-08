@@ -451,7 +451,8 @@ function radiusFor(pct){
   let r = Math.sqrt(Math.max(pct, 0.02) / 100) * base * (few ? 0.34 : 0.5);
   // satu whale 49% akan jadi raksasa; batasi supaya wallet lain tetap kelihatan
   const cap = base * (few ? 0.17 : 0.20);
-  return Math.max(6, Math.min(r, cap));
+  const minR = 6;
+  return Math.max(minR, Math.min(r, cap));
 }
 
 function layout(reset){
@@ -555,7 +556,11 @@ function draw(){
   const order = [...S.nodes].sort((a, b) => b.r - a.r);
   for (const n of order){
     const hot = S.hover === n;
-    const r = n.r;
+    let r = n.r;
+    if (n.isSystem){
+      // bonding curve / akun sistem: perkecil supaya wallet manusia kelihatan
+      r = Math.min(r, Math.min(W, H) * 0.085);
+    }
 
     // glow luar
     const g = ctx.createRadialGradient(n.x, n.y, r * 0.35, n.x, n.y, r * 1.06);
@@ -778,6 +783,11 @@ async function loadToken(mint){
   const total = holds.reduce((a, h) => a + (h.amount || 0), 0) || 1;
   const supply = S.meta.totalSupply || S.meta.circSupply || total;
   const maxN = 60;
+  // akun sistem pump.fun (bonding curve) selalu memegang mayoritas supply dan
+  // bukan wallet manusia. Kalau tetap digambar, satu bubble raksasa menelan peta.
+  const SYSTEM_ACCOUNTS = 3;
+  const sysCut = holds.filter(h => (h.amount / supply) * 100 > 40);
+
   S.nodes = holds.slice(0, maxN).map((h, i) => {
     const pct = (h.amount / supply) * 100;
     const cId = h.cluster;
@@ -790,6 +800,7 @@ async function loadToken(mint){
       cluster: cId,
       color,
       isPool: false,
+      isSystem: pct > 40,
       isDev: false,
       funder: h.addressInfo && h.addressInfo.fundingAddress,
     };
@@ -847,7 +858,9 @@ function holdersSortByAmount(list){
 function renderLegend(){
   const cl = [...S.clusters.entries()].filter(([, s]) => s.size > 1)
     .sort((a, b) => b[1].size - a[1].size).slice(0, 6);
+  const sys = S.nodes.filter(n => n.isSystem).length;
   let html = '<span><i style="background:#7f93ad"></i><b>wallet tunggal</b></span>';
+  if (sys) html += '<span><i style="background:#4b5563"></i><b>akun sistem (bonding curve)</b></span>';
   for (const [cid, set] of cl){
     html += '<span><i style="background:' + PALETTE[cid % PALETTE.length] + '"></i>' +
       '<b>' + set.size + " wallet satu pendana</b></span>";
@@ -913,6 +926,7 @@ function renderSide(focusAddr){
     h += '<div class="trow" style="cursor:pointer" data-addr="' + esc(n.addr) + '">' +
       '<span class="faint" style="font-size:10px;width:14px">' + (i+1) + "</span>" +
       '<div><div class="who">' + esc(short(n.addr)) +
+        (n.isSystem ? ' <span class="mini">SISTEM</span>' : "") +
         (n.isPool ? ' <span class="mini ok">POOL</span>' : "") +
         (n.isDev ? ' <span class="mini hot">DEV</span>' : "") +
         (n.cluster != null ? ' <span class="mini" style="color:' + n.color + '">grp</span>' : "") +
